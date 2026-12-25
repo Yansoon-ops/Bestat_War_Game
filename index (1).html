@@ -1,0 +1,326 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>حرب المستعمرات</title>
+<meta name="claude:search" content="لعبة استراتيجية أونلاين بين الأصحاب بالعربي. كل لاعب يختار دولة ويجند جيوش ويغزو المستعمرات على خريطة مشتركة. An online multiplayer colony conquest game.">
+<link href="https://fonts.googleapis.com/css2?family=Lalezar&family=Cairo:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--sea:#6d9fb5;--paper:#fbf6e6;--land:#f4efe0;--ink:#17323a;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--sea:#1d4356;--paper:#14282f;--land:#d9d3c0;--ink:#eee8d5}}
+:root[data-theme=dark]{color-scheme:dark;--sea:#1d4356;--paper:#14282f;--land:#d9d3c0;--ink:#eee8d5}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.6 Cairo,Tahoma,sans-serif}
+main{max-width:900px;margin:auto;padding:8px}
+h1{font:400 26px Lalezar,sans-serif;margin:0}
+#map{display:block;width:100%;height:58vh;background:var(--sea);touch-action:none;border-radius:6px;direction:ltr}
+path{stroke:#333;stroke-width:.5;vector-effect:non-scaling-stroke;cursor:pointer}
+path.sel{stroke:#e00;stroke-width:3}
+text{pointer-events:none;text-anchor:middle;fill:#111;font-family:Cairo,Tahoma,sans-serif;font-weight:700}
+svg.moving text{display:none}
+#cup button,#alerts button{margin:2px;padding:2px 8px}
+#arrows{pointer-events:none}
+.arrow{stroke:#e00;stroke-width:3;stroke-dasharray:8 6;vector-effect:non-scaling-stroke;animation:go 1s linear infinite}
+@keyframes go{to{stroke-dashoffset:-14}}
+#say{width:70%;font:inherit;padding:4px}
+#players button,#res button{margin:2px;padding:2px 8px;font-size:13px}
+#tabs{display:flex;gap:4px;margin:6px 0}#tabs button{flex:1;padding:4px 0;font-size:13px}#tabs button.on{background:var(--ink);color:var(--paper)}
+#intro{border:2px solid var(--ink);border-radius:6px;padding:10px;margin:6px 0}
+#warn{display:block;width:100%;background:#b00;color:#fff;position:sticky;top:env(safe-area-inset-top,0px);z-index:5}#warn[hidden]{display:none}
+#dev button{margin:2px;padding:2px 8px}
+#mail{position:absolute;top:8px;left:8px;width:48px;height:48px;padding:0;font-size:24px}
+#mail.new::after{content:"";position:absolute;top:-5px;right:-5px;width:14px;height:14px;border-radius:50%;background:#e00}
+#box{position:absolute;top:64px;left:8px;right:8px;max-height:70%;overflow:auto;padding:10px;background:var(--paper);border:2px solid var(--ink);border-radius:6px}
+button{font:inherit;color:var(--ink);background:var(--paper);border:2px solid var(--ink);border-radius:6px;padding:4px 12px}
+button:disabled{opacity:.4}
+input[type=range]{width:100%}
+#shop button{margin:2px;padding:2px 8px;font-size:13px}
+</style>
+</head>
+<body><main>
+<h1>⚔️ حرب المستعمرات <button id="help" aria-label="شرح">❓</button></h1>
+<div id="intro" hidden><b>إزاي تلعب</b><br>١. دوس على دولة فاضية و«ابدأ من هنا».<br>٢. من «اقتصاد» طوّر دولتك (أول تطويرة ببلاش) عشان الفلوس تزيد.<br>٣. من «الحرب» جنّد جيش، اختار دولة، واهجم. الهجوم بيوصل بعد دقيقة ونص.<br>٤. لو ظهر شريط أحمر دوس عليه ودافع.<br>٥. من «اللاعبين» اتحالف أو تجسس أو اشتكي.<br>٦. تابع ✉️ البريد للأخبار والدعوات.<br><button id="close">يلا نلعب</button></div>
+<button id="warn" hidden></button>
+<div id="bar">بنحمّل الخريطة…</div>
+<div style="position:relative"><svg id="map" viewBox="0 0 1000 500"></svg><button id="mail" aria-label="البريد" hidden>✉️</button><div id="box" hidden></div></div>
+<button id="in" aria-label="تكبير">＋</button> <button id="out" aria-label="تصغير">－</button>
+<div id="tabs"></div>
+<div id="info">دوس على أي دولة.</div>
+<div id="ways"><label><input type="checkbox" value="0" checked> 🪖 بري</label> <label><input type="checkbox" value="1"> ⚓ بحري</label> <label><input type="checkbox" value="2"> ✈️ جوي</label></div>
+<input type="range" id="n" min="10" max="100" step="10" value="100" aria-label="نسبة الجيش">
+<button id="go" disabled>اختار دولة</button>
+<div id="alerts"></div><div id="shop"></div>
+<div id="cup"></div><div id="dev"></div><div id="msg"></div><div id="res"></div><div id="chat"></div><div id="talk" hidden><input id="say" maxlength="150" placeholder="اكتب رسالة للكل"><button id="send">ابعت</button></div><div id="players"></div><div id="log"></div>
+<p><button id="reset">امسح الخريطة وابدأ من جديد</button></p>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/3.5.17/d3.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/topojson/1.6.20/topojson.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/datamaps@0.5.9/dist/datamaps.world.min.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script>
+// حط بيانات مشروع Firebase هنا
+const CFG={apiKey:"AIzaSyCmjE09CoHzjxHrXQNMPZxEQulV2ncaaMU",authDomain:"bestat-war-game.firebaseapp.com",projectId:"bestat-war-game",appId:"1:640780140118:web:ac4d6c8cb5d397973845f7"};
+</script>
+<script>
+const $=id=>document.getElementById(id);
+const COL=["#e8b923","#2f9e57","#d0413b","#3b6fd4","#8e4bb0","#e8772f","#e05590","#1ba5b8","#8a5a33","#7fb32a","#6b7a8a","#b0305c"];
+const ISO="AFGAF AGOAO ALBAL AREAE ARGAR ARMAM ATAAQ ATFTF AUSAU AUTAT AZEAZ BDIBI BELBE BENBJ BFABF BGDBD BGRBG BHSBS BIHBA BLRBY BLZBZ BOLBO BRABR BRNBN BTNBT BWABW CAFCF CANCA CHECH CHLCL CHNCN CIVCI CMRCM CODCD COGCG COLCO CRICR CUBCU CYPCY CZECZ DEUDE DJIDJ DNKDK DOMDO DZADZ ECUEC EGYEG ERIER ESPES ESTEE ETHET FINFI FJIFJ FLKFK FRAFR GABGA GBRGB GEOGE GHAGH GINGN GMBGM GNBGW GNQGQ GRCGR GRLGL GTMGT GUFGF GUYGY HNDHN HRVHR HTIHT HUNHU IDNID INDIN IRLIE IRNIR IRQIQ ISLIS ISRIL ITAIT JAMJM JORJO JPNJP KAZKZ KENKE KGZKG KHMKH KORKR KWTKW LAOLA LBNLB LBRLR LBYLY LKALK LSOLS LTULT LUXLU LVALV MARMA MDAMD MDGMG MEXMX MKDMK MLIML MMRMM MNEME MNGMN MOZMZ MRTMR MWIMW MYSMY NAMNA NCLNC NERNE NGANG NICNI NLDNL NORNO NPLNP NZLNZ OMNOM PAKPK PANPA PERPE PHLPH PNGPG POLPL PRIPR PRKKP PRTPT PRYPY PSEPS QATQA ROURO RUSRU RWARW ESHEH SAUSA SDNSD SSDSS SENSN SLBSB SLESL SLVSV SOMSO SRBRS SURSR SVKSK SVNSI SWESE SWZSZ SYRSY TCDTD TGOTG THATH TJKTJ TKMTM TLSTL TTOTT TUNTN TURTR TWNTW TZATZ UGAUG UKRUA URYUY USAUS UZBUZ VENVE VNMVN VUTVU YEMYE ZAFZA ZMBZM ZWEZW";
+const iso=Object.fromEntries(ISO.split(" ").map(x=>[x.slice(0,3),x.slice(3)]));
+// لكل نشاط: الدول الممتازة (٥ نجوم) ثم القوية (٤)
+const ACT=[["⚓ ميناء","CHN SGP EGY USA NLD PAN","JPN KOR ARE GRC ESP MAR GBR"],
+["💱 تجارة","CHN USA ARE DEU NLD","GBR JPN SAU TUR EGY IND CHE"],
+["🏭 صناعة","CHN DEU JPN USA KOR","IND ITA TUR RUS FRA TWN"],
+["🌾 زراعة","IND BRA USA UKR EGY","CHN ARG FRA SDN VNM THA RUS NGA"],
+["🏖️ سياحة","EGY FRA ITA ESP","GRC TUR THA USA JPN MEX MAR JOR PER SAU ARE"]];
+const LAND="AFG AND ARM AUT AZE BDI BFA BLR BOL BTN BWA CAF CHE CZE ETH HUN KAZ KGZ LAO LSO LUX MDA MKD MLI MNG MWI NER NPL PRY RWA SRB SSD SVK SWZ TCD TJK TKM UGA UZB ZMB ZWE";
+const stars=(i,x)=>x===0&&LAND.includes(i)?0:ACT[x][1].includes(i)?5:ACT[x][2].includes(i)?4:2;
+let db,me,moves=[],S,sel=null,busy=false,T={};
+function rnd(s){let h=2166136261;for(const c of s)h=Math.imul(h^c.charCodeAt(0),16777619);return(h>>>0)/4294967296}
+function earn(s,u,now){const p=s.p[u],m=Math.floor((now-p.at)/5000);if(m<1)return;
+ const half=Math.min(m,Math.max(0,Math.ceil((p.eco-p.at)/5000))),rt=rate(s,u);p.g=Math.min(20000,p.g+m*rt-half*Math.floor(rt/2));p.at+=m*5000;RES.forEach((x,k)=>p.r[k]+=m*Object.keys(s.o).filter(i=>s.o[i]===u&&x[2].includes(i)).length/12)}
+const RES=[["🛢️ بترول",100,"SAU RUS USA IRQ IRN ARE KWT LBY DZA NGA VEN QAT"],["🥇 دهب",200,"ZAF AUS SDN GHA CHN PER MLI CAN"],["🌾 قمح",50,"UKR RUS USA CAN FRA ARG IND AUS KAZ"]];
+// نصيب كل لاعب من الدولة بالمية
+const sh=(s,u,i)=>(s.sh[i]||{})[u]||0;
+function rate(s,u){return 2+Object.keys(s.sh).reduce((v,i)=>v+Math.ceil((Math.ceil(land(i)*sh(s,u,i)/100)+(s.o[i]===u?income(s,i):0))*(s.dis[i]?.5:1)),0)}
+function land(i){return Math.ceil(T[i].v/6)}
+const COST=[150,350,700,1200,2000];
+const STR={USA:5000,CHN:4500,RUS:4000,IND:3000,GBR:2200,FRA:2200,JPN:1800,TUR:1800,KOR:1800,DEU:1600,EGY:1500,PAK:1500,ITA:1500,BRA:1400,IRN:1400,ISR:1300,UKR:1200,SAU:1100};
+const base=i=>STR[i]||T[i].v*3;
+const income=(s,i)=>(s.d[i]||[]).reduce((v,l,x)=>v+(l||0)*stars(i,x),0);
+const ICON=["🪖","⚓","✈️"],GAIN=[60,20,35],PRICE=[10,20,30];
+const defs0=i=>[base(i),LAND.includes(i)?0:Math.round(base(i)*.3),Math.round(base(i)*.25)];
+function take(s,i,u,g){delete s.ai[i];const h={...s.sh[i]};let need=Math.min(g,100-(h[u]||0));h[u]=(h[u]||0)+need;
+ let free=100-Object.values(h).reduce((a,b)=>a+b,0);
+ while(free<0){const k=Object.keys(h).filter(k=>k!==u).sort((a,b)=>h[b]-h[a])[0];const d=Math.min(h[k],-free);h[k]-=d;free+=d;if(!h[k])delete h[k]}
+ s.sh[i]=h;owner(s,i)}
+function owner(s,i){s.o[i]=Object.keys(s.sh[i]||{}).find(k=>s.sh[i][k]>50)}
+function replay(){const s={p:{},o:{},sh:{},d:{},def:{},log:[],k:0};const reset=()=>{s.p={};s.o={};s.sh={};s.d={};s.log=[];s.q=[];s.t0=0;s.cup=0;s.bids=[];s.host="";s.ai={};s.bot=0;s.news=[];s.offers=[];s.cases=[];s.peace={};s.dis={};s.chat=[];for(const i in T)s.def[i]=defs0(i)};reset();
+ for(const m of moves){
+  flush=now=>advance(s,now);
+  if(m.k==="reset"){if(s.p[m.u])reset();continue}
+  if(m.k==="join"){if(!s.p[m.u]&&T[m.i]&&!s.sh[m.i]){s.p[m.u]={c:COL[s.k++%12],home:T[m.i].name,hid:m.i,g:100,f:[0,0,0],at:m.at,free:true,seen:m.at,r:[0,0,0],spy:{},hurt:{},sued:-1e15,tried:-1e15,eco:0,arms:0,nban:0,ask:{},has:{},pend:[],war:-1e15};s.t0=s.t0||m.at;take(s,m.i,m.u,100);s.def[m.i]=s.def[m.i].map((v,x)=>x===1&&LAND.includes(m.i)?0:Math.max(30,v))}continue}
+  const p=s.p[m.u];if(!p)continue;p.seen=m.at;flush(m.at);for(const u in s.p)earn(s,u,m.at);
+  if(m.k==="buy"){const x=m.x||0,q=m.q===500?500:10,c=q*PRICE[x];if(p.g>=c&&m.at>=p.arms){p.g-=c;p.f[x]+=q}continue}
+  const i=m.i;
+  if(m.k==="dev"){if(!T[i])continue;const d=s.d[i]||[0,0,0,0,0],c=p.free?0:COST[d[m.x]];if(s.o[i]===m.u&&d[m.x]<5&&stars(i,m.x)&&p.g>=c){p.g-=c;p.free=false;d[m.x]++;s.d[i]=d}continue}
+  if(m.k==="ally"){const o=s.p[m.to];if(!o||m.to===m.u)continue;p.ask[m.to]=1;if(o.ask[m.u])s.log.push(`🤝 ${p.home} و${o.home} بقوا حلفاء`);continue}
+  if(m.k==="break"){const o=s.p[m.to];if(!o)continue;if(allied(s,m.u,m.to))s.log.push(`🗡️ ${p.home} فضّت التحالف مع ${o.home}`);if(allied(s,m.u,m.to))p.hurt[m.to]=m.at;delete p.ask[m.to];delete o.ask[m.u];continue}
+  if(m.k==="cash"){const o=s.p[m.to];if(o&&allied(s,m.u,m.to)&&p.g>=500){p.g-=500;o.g+=500}continue}
+  if(m.k==="troops"){const o=s.p[m.to];if(o&&allied(s,m.u,m.to))(m.b||[0]).forEach(x=>{const n=part(p,x,m.r);p.f[x]-=n;o.f[x]+=n});continue}
+  if(m.k==="build"){const x=BLD[m.x];if(x&&p.g>=x[1]){p.g-=x[1];p.pend.push({x:m.x,due:m.at+(m.x===4?10000:60000)})}continue}
+  if(m.k==="rush"){const q=p.pend.find(q=>q.x===m.x&&q.due>m.at);if(q&&p.g>=10){p.g-=10;q.due=m.at}continue}
+  if(m.k==="bid"){if(s.t0&&edition(s,m.at)===s.cup&&m.at<opens(s,s.cup)+OPEN&&!s.bids.includes(m.u)&&ready(p,s.cup,m.at))s.bids.push(m.u);continue}
+  if(m.k==="cut"){const a=s.q.find(a=>a.bot&&a.id===m.t);if(!a||s.peace[a.i]>m.at||sh(s,m.u,a.i)||Object.keys(s.sh[a.i]||{}).some(u=>allied(s,m.u,u)))continue;
+   let n=0;(m.b||[0]).forEach(x=>{if(x===1&&LAND.includes(a.i))return;const q=part(p,x,m.r);p.f[x]-=q;n+=q});if(!n)continue;mark(s,m.u,a.i,m.at);
+   if(n>a.n){s.q.splice(s.q.indexOf(a),1);take(s,a.i,m.u,100);s.def[a.i][0]=n-a.n;s.news.push(`⚔️ ${p.home} سبقت ${a.from} وخدت ${T[a.i].name}`)}else a.n-=n;continue}
+  if(m.k==="say"){const t=String(m.t||"").slice(0,150).trim();if(t)s.chat.push(p.home+": "+t);continue}
+  if(m.k==="spy"){if(s.p[m.to]&&p.g>=1000){p.g-=1000;p.spy[m.to]=m.at+300000}continue}
+  if(m.k==="sabot"){const o=s.p[m.to];if(!o||allied(s,m.u,m.to)||p.g<3000)continue;p.g-=3000;p.hurt[m.to]=m.at;
+   const x=BLD.map((b,x)=>x).sort((a,b)=>built(o,b,m.at)-built(o,a,m.at))[0];
+   if(rnd(m.id)<.6&&built(o,x,m.at)>0){o.has[x]=(o.has[x]||0)-1;s.news.push(`💣 جاسوس فجّر ${BLD[x][0]} في ${o.home}`)}else s.news.push(`🕵️ ${o.home} قفشت جاسوس من ${p.home}`);continue}
+  if(m.k==="offer"){if(s.p[m.to]&&RES[m.x]&&p.r[m.x]>=10)s.offers.push({id:m.id,u:m.u,to:m.to,x:m.x});continue}
+  if(m.k==="answer"){const n=s.offers.findIndex(o=>o.id===m.o&&o.to===m.u);if(n<0)continue;const o=s.offers[n],q=s.p[o.u],c=RES[o.x][1]*8;s.offers.splice(n,1);
+   if(m.yes&&p.g>=c&&q.r[o.x]>=10){p.g-=c;q.g+=c;q.r[o.x]-=10;p.r[o.x]+=10}continue}
+  if(m.k==="sell"){if(RES[m.x]&&p.r[m.x]>=10){p.r[m.x]-=10;p.g=Math.min(20000,p.g+RES[m.x][1]*10)}continue}
+  if(m.k==="sue"){if(SAN[m.s]&&canSue(s,m.u,m.to,m.at)){p.g-=2000;p.sued=m.at;s.cases.push({id:m.id,by:m.u,to:m.to,s:m.s,due:m.at+180000,v:{[m.u]:1}});s.news.push(`⚖️ ${p.home} اشتكت ${s.p[m.to].home}: صوّتوا`)}continue}
+  if(m.k==="vote"){const c=s.cases.find(c=>c.id===m.c);if(c&&c.to!==m.u)c.v[m.u]=m.yes?1:0;continue}
+  if(!T[i])continue;const friend=Object.keys(s.sh[i]||{}).some(u=>allied(s,m.u,u));
+  if(m.k==="nuke"){if(!friend&&!sh(s,m.u,i)&&p.g>=15000&&m.at>=(p.nuke||0)&&m.at>=p.nban&&!(s.peace[i]>m.at)){p.g-=15000;p.nuke=m.at+600000;mark(s,m.u,i,m.at);s.q.push({u:m.u,i,nuke:1,due:m.at+WAIT});s.log.push(`☢️ ${p.home} أطلقت نووي على ${T[i].name}`)}continue}
+  const army=(m.b||[0]).map(x=>[x,part(p,x,m.r)]).filter(a=>a[1]>0&&!(a[0]===1&&LAND.includes(i)));
+  if(!army.length)continue;
+  const help=m.k==="def";if(!help&&s.peace[i]>m.at&&sh(s,m.u,i)<100)continue;if(help&&!(sh(s,m.u,i)||friend))continue;if(!help&&friend)continue;
+  army.forEach(([x,n])=>p.f[x]-=n);
+  if(help||sh(s,m.u,i)===100)army.forEach(([x,n])=>s.def[i][x]+=n);
+  else mark(s,m.u,i,m.at),s.q.push({u:m.u,i,army,id:m.id,due:m.at+WAIT})
+ }
+ flush=now=>advance(s,now);flush(Date.now());
+ for(const u in s.p)earn(s,u,Date.now());return s}
+const WAIT=90000;
+const allied=(s,a,b)=>a!==b&&!!(s.p[a]&&s.p[b]&&s.p[a].ask[b]&&s.p[b].ask[a]);
+const part=(p,x,r)=>Math.floor(p.f[x]*Math.min(100,r||100)/100);
+const BOT=120000;
+function spawn(s){const k=++s.bot,t=s.t0+k*BOT,ids=Object.keys(T),free=ids.filter(i=>!s.sh[i]),r=x=>rnd(x+"-"+s.t0+"-"+k);
+ // الـAI مابيهاجمش لاعب غايب بقاله ١٠ دقايق
+ const real=ids.filter(i=>Object.keys(s.sh[i]||{}).some(u=>t-s.p[u].seen<600000));
+ // كوارث: كل ١٠ دقايق، وتأثيرها ٦ دقايق
+ if(k%5===0||k%5===3){for(const u in s.p)earn(s,u,t);
+  if(k%5===3)s.dis={};else{const held=Object.keys(s.sh),list=held.length&&r("dh")<.5?held:ids,i=list[Math.floor(r("dis")*list.length)],w=["🌋 زلزال","🦠 وباء","🌊 فيضان","🔥 حرايق"][Math.floor(r("dw")*4)];
+   s.dis[i]=w;s.news.push(`${w} ضرب ${T[i].name} ودخلها بقى النص`)}}
+ // ثورات: اللي ماسك أكتر من ٣ دول وسايب واحدة من غير حماية
+ for(const i of ids){const u=s.o[i];if(!u||i===s.p[u].hid||s.def[i][0]>=50||t-s.p[u].seen>=600000)continue;
+  if(Object.values(s.o).filter(v=>v===u).length>3&&r("rev"+i)<.3){delete s.sh[i];delete s.o[i];s.def[i]=defs0(i);s.news.push(`🔥 ثورة! ${T[i].name} استقلت عن ${s.p[u].home}`)}}
+ const from=free[Math.floor(r("from")*free.length)],pool=real.length&&r("who")<.5?real:free.filter(i=>i!==from),i=pool[Math.floor(r("to")*pool.length)];
+ if(!from||!i)return;const n=Math.max(20,Math.round(s.def[i][0]*(.6+r("n")*.6))),name=s.ai[from]||T[from].name;
+ s.q.push({bot:1,fi:from,from:name,i,n,id:"bot"+s.t0+"-"+k,due:t+WAIT});s.news.push(`🚨 ${name} بتهاجم ${T[i].name} بـ${n} جندي`)}
+function arrive(s,a){const p=s.p[a.u],i=a.i;for(const u in s.p)earn(s,u,a.due);
+ if(s.peace[i]>a.due){if(a.army)a.army.forEach(([x,n])=>p.f[x]+=n);return}
+ if(a.bot){const d=s.def[i][0];
+  if(a.n*(.7+rnd(a.id)*.6)>d){s.def[i][0]=Math.max(20,Math.round(a.n-d*.7));s.ai[i]=a.from;
+   if(s.sh[i]){const h={...s.sh[i]};let cut=60;for(const u of Object.keys(h).sort((x,y)=>h[y]-h[x])){const q=Math.min(cut,h[u]);h[u]-=q;cut-=q;if(!h[u])delete h[u]}
+    if(Object.keys(h).length)s.sh[i]=h;else delete s.sh[i];owner(s,i)}
+   s.news.push(`🏴 ${a.from} احتلت ${T[i].name}`)}
+  else{s.def[i][0]=Math.max(1,d-Math.round(a.n*.6));s.news.push(`🛡️ ${T[i].name} صدّت ${a.from}`)}
+  return}
+ if(a.nuke){s.def[i]=s.def[i].map((v,x)=>x===1&&LAND.includes(i)?0:10);delete s.d[i];s.log.push(`💥 ${T[i].name} اتضربت بالنووي`);return}
+ if(Object.keys(s.sh[i]||{}).some(u=>allied(s,a.u,u))){a.army.forEach(([x,n])=>p.f[x]+=n);return}
+ let gain=0,wins=0;const info=a.army.map(([x,n])=>`${ICON[x]}${n} ضد ${s.def[i][x]}`).join("، ");
+ for(const[x,n]of a.army){const d=s.def[i][x];
+  if(n*(.7+rnd(a.id+x)*.6)>d){wins++;gain+=GAIN[x];s.def[i][x]=Math.max(1,Math.round(n-d*.7))}
+  else s.def[i][x]=Math.max(1,d-Math.round(n*.6))}
+ if(wins>1&&rnd(a.id+"all")<.5)gain=100;
+ if(gain){take(s,i,a.u,gain);s.log.push(`🏴 ${p.home} خدت ${sh(s,a.u,i)}% من ${T[i].name} (${info})`)}else s.log.push(`🛡️ ${T[i].name} صدّت ${p.home} (${info})`)}
+let flush,mail=false,seen=0,suing=null;const rang=new Set;
+// كأس العالم: بطولة كل ١٠ دقايق، والتقديم ٣ دقايق
+const BLD=[["🏟️ ملعب",400],["🏨 فندق",250],["🚇 مواصلات",300],["🛫 مطار",500],["👮 تأمين",200]],CYCLE=600000,OPEN=180000,PRIZE=8000;
+const opens=(s,k)=>s.t0+k*CYCLE,edition=(s,t)=>Math.floor((t-s.t0)/CYCLE);
+const need=k=>BLD.map((b,x)=>x<3?1+Math.floor(rnd("need"+k+"-"+x)*3):rnd("need"+k+"-"+x)<.5?1:0);
+const built=(p,x,t)=>(p.has[x]||0)+p.pend.filter(q=>q.x===x&&q.due<=t).length;
+const atWar=(p,t)=>t-p.war<1800000;
+const ready=(p,k,t)=>!atWar(p,t)&&need(k).every((n,x)=>built(p,x,t)>=n);
+function mark(s,u,i,t){const foes=Object.keys(s.sh[i]||{}).filter(v=>v!==u);if(foes.length)[u,...foes].forEach(v=>s.p[v].war=t);foes.forEach(v=>s.p[u].hurt[v]=t)}
+function draw_(s){const k=s.cup,t=opens(s,k)+OPEN,ids=Object.keys(T);
+ const pool=s.bids.filter(u=>s.p[u]&&!atWar(s.p[u],t)).map(u=>({u,name:s.p[u].home}));
+ for(let j=0;j<3;j++){const i=ids[Math.floor(rnd("ai"+s.t0+k+"-"+j)*ids.length)];if(!s.sh[i])pool.push({name:T[i].name})}
+ if(pool.length){const w=pool[Math.floor(rnd("win"+s.t0+k)*pool.length)];s.host=w.name;
+  if(w.u){for(const u in s.p)earn(s,u,t);s.p[w.u].g+=PRIZE}
+  s.log.push(`🏆 ${w.name} هتستضيف كأس العالم`)}
+ s.cup++;s.bids=[]}
+const SAN=["💸 دخله النص ١٠ دقايق","🚫 حظر سلاح ٥ دقايق","☢️ حظر نووي ٢٠ دقيقة","🕊️ حماية دولة الشاكي ١٠ دقايق"];
+function canSue(s,u,v,t){const p=s.p[u],o=s.p[v];if(!p||!o||u===v||Object.keys(s.p).length<3||p.g<2000||t-p.sued<900000||t-o.tried<900000||s.cases.some(c=>c.to===v))return false;
+ const owned=Object.values(s.o).filter(x=>x&&s.p[x]),mine=owned.filter(x=>x===v).length;
+ if(mine>3&&mine*3>owned.length)return true;if(t-((o.nuke||-1e15)-600000)<600000)return true;
+ return Object.entries(o.hurt).some(([w,at])=>t-at<600000&&(w===u||allied(s,u,w)))}
+function judge(s){const c=s.cases.shift(),o=s.p[c.to],q=s.p[c.by],v=Object.values(c.v),yes=v.filter(Boolean).length,t=c.due;for(const u in s.p)earn(s,u,t);o.tried=t;
+ if(yes<2||yes*2<=v.length){s.news.push(`❌ الأمم المتحدة رفضت الشكوى ضد ${o.home}`);return}
+ q.g+=2000;if(c.s===0)o.eco=t+600000;if(c.s===1)o.arms=t+300000;if(c.s===2)o.nban=t+1200000;if(c.s===3)s.peace[q.hid]=t+600000;
+ s.news.push(`✅ قرار ضد ${o.home}: ${SAN[c.s]}`)}
+function advance(s,now){for(;;){s.q.sort((a,b)=>a.due-b.due);const a=s.q[0]?s.q[0].due:Infinity,c=s.t0?opens(s,s.cup)+OPEN:Infinity,b=s.t0?s.t0+(s.bot+1)*BOT:Infinity;
+ const d=s.cases[0]?s.cases[0].due:Infinity;if(Math.min(a,b,c,d)>now)return;if(d<=Math.min(a,b,c))judge(s);else if(b<Math.min(a,c))spawn(s);else if(a<=c)arrive(s,s.q.shift());else draw_(s)}}
+
+const picked=()=>[...document.querySelectorAll("#ways input:checked")].map(c=>+c.value);
+function paint(i){let g=document.getElementById("g-"+i),at=0,stops="";const ns=svg.namespaceURI;
+ if(!g){g=document.createElementNS(ns,"linearGradient");g.id="g-"+i;svg.prepend(g)}
+ const add=(o,c)=>{const e=document.createElementNS(ns,"stop");e.setAttribute("offset",o+"%");e.style.stopColor=c;g.append(e)};
+ g.replaceChildren();for(const[u,v]of Object.entries(S.sh[i]||{})){add(at,S.p[u].c);at+=v;add(at,S.p[u].c)}
+ add(at,"var(--land)");T[i].el.style.fill=`url(#g-${i})`}
+function button(parent,text,off,fn){const b=document.createElement("button");b.textContent=text;b.disabled=busy||off;b.onclick=fn;$(parent).append(b)}
+function render(){S=replay();const p=S.p[me],own=sel&&S.o[sel];
+ for(const i in T){if(T[i].t)T[i].t.textContent=T[i].name+(sh(S,me,i)?` ${sh(S,me,i)}%`:"");if(S.sh[i])paint(i);else T[i].el.style.fill=S.ai[i]?"#9a9a9a":"var(--land)"}
+ $("bar").textContent=p?`${p.home} | 💰 $${p.g} (+$${rate(S,me)} كل ٥ث) | ${p.f.map((n,x)=>ICON[x]+n).join(" ")}${p.free?" | 🎁 ليك تطويرة ببلاش":""}`:"دوس على دولة فاضية وابدأ منها";
+ $("info").textContent=sel?`${T[sel].name}${S.dis[sel]?" "+S.dis[sel]:""} | دفاع ${S.def[sel].map((n,x)=>ICON[x]+n).join(" ")} | ${Object.entries(S.sh[sel]||{}).map(([u,v])=>S.p[u].home+" "+v+"%").join("، ")||(S.ai[sel]?"محتلة من "+S.ai[sel]:"حرة")}`:"دوس على أي دولة.";
+ $("ways").hidden=$("n").hidden=!p;const w=picked(),mine=p&&sel&&sh(S,me,sel)===100;
+ $("go").textContent=!p?"ابدأ من هنا":`${mine?"قوّي":"اهجم"} بـ${$("n").value}% من الجيش`;
+ $("go").disabled=busy||!sel||(p?!w.some(x=>p.f[x]>0&&!(x===1&&LAND.includes(sel))):!!S.sh[sel]);
+ $("shop").replaceChildren();if(p)[10,500].forEach(q=>PRICE.forEach((c,x)=>button("shop",`+${q} ${ICON[x]} $${q*c}`,p.g<q*c,()=>send({k:"buy",x,q}))));
+ $("dev").replaceChildren();
+ if(sel)ACT.forEach((a,x)=>{const n=stars(sel,x),l=(S.d[sel]||[])[x]||0,c=p&&p.free?0:COST[l];
+  button("dev",`${a[0]} ${"★".repeat(n)||"مفيش بحر"} | ${l}/5${n&&l<5?` | +$${n} ${c?"بـ$"+c:"ببلاش 🎁"}`:""}`,own!==me||!n||l>=5||p.g<c,()=>send({k:"dev",i:sel,x}))});
+ const friend=sel&&p&&Object.keys(S.sh[sel]||{}).some(u=>allied(S,me,u)),w2=picked();
+ $("alerts").replaceChildren();
+ S.q.forEach(a=>{const sec=Math.max(0,Math.ceil((a.due-Date.now())/1000)),d=document.createElement("div");
+  d.textContent=`${a.nuke?"☢️":"🚨"} ${a.bot?a.from:S.p[a.u].home} ← ${T[a.i].name} بعد ${sec}ث `;$("alerts").append(d);
+  if(a.bot&&p&&!Object.keys(S.sh[a.i]||{}).some(u=>u===me||allied(S,me,u))){const b=document.createElement("button");b.textContent=`⚔️ تدخّل (محتاج أكتر من ${a.n})`;b.disabled=busy||!p.f.some(n=>n>0);
+   b.onclick=()=>send({k:"cut",t:a.id,b:picked(),r:+$("n").value});d.append(b)}
+  if(p&&!a.nuke&&a.u!==me&&Object.keys(S.sh[a.i]||{}).some(u=>u===me||allied(S,me,u))){const b=document.createElement("button");b.textContent="🛡️ دافع";b.disabled=busy||!p.f.some(n=>n>0);
+   b.onclick=()=>send({k:"def",i:a.i,b:[0,1,2],r:+$("n").value});d.append(b)}});
+ if(p&&sel){if(sh(S,me,sel)||friend)button("alerts","🛡️ ابعت دفاع هنا",!w2.some(x=>p.f[x]>0),()=>send({k:"def",i:sel,b:picked(),r:+$("n").value}));
+  if(!sh(S,me,sel)&&!friend){const left=Math.ceil(((p.nuke||0)-Date.now())/1000);button("alerts",left>0?`☢️ استنى ${left}ث`:"☢️ نووي $15000",left>0||p.g<15000,()=>send({k:"nuke",i:sel}))}
+  else if(friend)$("go").disabled=true}
+ $("players").replaceChildren();
+ const count=u=>Object.keys(S.sh).filter(i=>sh(S,u,i)).length;
+ Object.keys(S.p).sort((a,b)=>count(b)-count(a)||S.p[b].g-S.p[a].g).forEach((u,k)=>{const x=S.p[u],d=document.createElement("div");d.id="pl"+k;
+  d.textContent=`${k+1}. ${x.home}${u===me?" (انت)":allied(S,me,u)?" 🤝":""}: ${count(u)} دولة ${u===me||allied(S,me,u)||p&&p.spy[u]>Date.now()?`| $${Math.floor(x.g)} | جيش ${x.f.reduce((a,b)=>a+b,0)}`:"| 🔒 محتاج جاسوس"} `;$("players").append(d);
+  if(!p||u===me)return;
+  button(d.id,"🕵️ تجسس $1000",p.g<1000,()=>send({k:"spy",to:u}));if(!allied(S,me,u))button(d.id,"💣 خرّب $3000",p.g<3000,()=>send({k:"sabot",to:u}));
+  if(canSue(S,me,u,Date.now())){button(d.id,"⚖️ اشتكي $2000",false,()=>{suing=suing===u?null:u;render()});
+   if(suing===u)SAN.forEach((t,k)=>button(d.id,t,false,()=>{suing=null;send({k:"sue",to:u,s:k})}))}
+  RES.forEach((r,n)=>{if(p.r[n]>=10)button(d.id,`بيع ١٠ ${r[0]} بـ$${r[1]*8}`,false,()=>send({k:"offer",to:u,x:n}))});
+  if(allied(S,me,u)){button(d.id,"ابعت $500",p.g<500,()=>send({k:"cash",to:u}));button(d.id,"ابعت جنود",false,()=>send({k:"troops",to:u,b:picked(),r:+$("n").value}));button(d.id,"🗡️ خون",false,()=>send({k:"break",to:u}))}
+  else button(d.id,p.ask[u]?"مستني موافقته":x.ask[me]?"✉️ طلبه في البريد":"🤝 اطلب تحالف",!!(p.ask[u]||x.ask[me]),()=>send({k:"ally",to:u}))});
+ $("cup").replaceChildren();$("box").replaceChildren();$("mail").hidden=!p;$("box").hidden=!p||!mail;
+ if(p){const now=Date.now(),k=S.cup,open=edition(S,now)===k&&now<opens(S,k)+OPEN,left=t=>Math.max(0,Math.ceil((t-now)/1000));
+  const line=(t,to="box")=>{const d=document.createElement("div");d.textContent=t;$(to).append(d)};
+  $("mail").classList.toggle("new",!mail&&(S.cases.some(c=>c.to!==me&&!(me in c.v))||S.offers.some(o=>o.to===me)||Object.keys(S.p).some(u=>S.p[u].ask[me]&&!p.ask[u])||S.news.length>seen||open&&!S.bids.includes(me)));$("mail").onclick=()=>{mail=!mail;render()};
+  if(mail){Object.keys(S.p).filter(u=>S.p[u].ask[me]&&!p.ask[u]).forEach(u=>{line("🤝 "+S.p[u].home+" بتطلب تتحالف معاك");button("box","✅ وافق",false,()=>send({k:"ally",to:u}));button("box","❌ ارفض",false,()=>send({k:"break",to:u}))});seen=S.news.length;S.cases.filter(c=>c.to!==me&&!(me in c.v)).forEach(c=>{line(`⚖️ ${S.p[c.by].home} ضد ${S.p[c.to].home}: ${SAN[c.s]}`);button("box","👍 موافق",false,()=>send({k:"vote",c:c.id,yes:1}));button("box","👎 ارفض",false,()=>send({k:"vote",c:c.id}))});S.offers.filter(o=>o.to===me).forEach(o=>{const c=RES[o.x][1]*8;line(`📦 ${S.p[o.u].home} بتعرض ١٠ ${RES[o.x][0]} بـ$${c}`);button("box","✅ اشتري",p.g<c,()=>send({k:"answer",o:o.id,yes:1}));button("box","❌ ارفض",false,()=>send({k:"answer",o:o.id}))});S.news.slice(-6).reverse().forEach(t=>line("📰 "+t));if(open){line(`🏆 كأس العالم فاتح للاستضافة (${left(opens(S,k)+OPEN)}ث). المطلوب: ${need(k).map((n,x)=>n?`${BLD[x][0]} ${built(p,x,now)}/${n}`:"").filter(Boolean).join("، ")}`);
+     const sent=S.bids.includes(me);button("box",sent?"✅ دخلت القرعة":atWar(p,now)?"⚔️ انت في حالة حرب":"طلب استضافة",sent||!ready(p,k,now),()=>send({k:"bid"}))}
+   else line(`مفيش دعوة دلوقتي. الجاية بعد ${left(opens(S,edition(S,now)+1))}ث`);
+   if(S.host)line(`آخر مستضيف: ${S.host}`)}
+  line("🏗️ ابني منشآتك (دقيقة لكل واحدة، والتأمين ١٠ ثواني):","cup");
+  BLD.forEach((b,x)=>{const q=p.pend.filter(q=>q.x===x&&q.due>now);
+   button("cup",`${b[0]} (${built(p,x,now)}) $${b[1]}`,p.g<b[1],()=>send({k:"build",x}));
+   if(q.length)button("cup",`⚡ ${b[0]} بعد ${left(q[0].due)}ث | سرّع $10`,p.g<10,()=>send({k:"rush",x}))})}
+ let tag=$("site");if(!tag){tag=document.createElementNS(svg.namespaceURI,"text");tag.id="site";svg.append(tag)}
+ tag.textContent="";
+ if(p){const now=Date.now(),h=T[p.hid],z=Math.max(2,h.fs*.4),q=p.pend.filter(q=>q.due>now);
+  tag.setAttribute("x",h.c[0]);tag.setAttribute("y",h.c[1]+h.fs*.3+z);tag.setAttribute("font-size",z);
+  tag.textContent=q.length?`🏗️ بيتبني ${BLD[q[0].x][0]} (${Math.ceil((q[0].due-now)/1000)}ث)${q.length>1?" +"+(q.length-1):""}`:"مفيش بناء شغال"}
+ $("res").replaceChildren();if(p)RES.forEach((r,x)=>button("res",`${r[0]} ${Math.floor(p.r[x])} | بيع ١٠ للسوق $${r[1]*10}`,p.r[x]<10,()=>send({k:"sell",x})));
+ $("chat").innerText=S.chat.slice(-8).join("\n");$("talk").hidden=!p;
+ let g=$("arrows");const E=(n,a)=>{const e=document.createElementNS(svg.namespaceURI,n);for(const k in a)e.setAttribute(k,a[k]);g.append(e);return e};
+ if(g)g.remove();g=document.createElementNS(svg.namespaceURI,"g");g.id="arrows";svg.append(g);
+ S.q.forEach(a=>{const from=T[a.bot?a.fi:S.p[a.u].hid],to=T[a.i];if(!from)return;const[x1,y1]=from.c,[x2,y2]=to.c,an=Math.atan2(y2-y1,x2-x1),h=k=>`${x2-6*Math.cos(an+k)},${y2-6*Math.sin(an+k)}`;
+  E("line",{x1,y1,x2,y2,class:"arrow"});E("polygon",{points:`${x2},${y2} ${h(.4)} ${h(-.4)}`,fill:"#e00"});
+  E("text",{x:(x1+x2)/2,y:(y1+y2)/2,"font-size":6}).textContent=Math.max(0,Math.ceil((a.due-Date.now())/1000))+"ث"});
+ const hit=p?S.q.filter(a=>a.u!==me&&sh(S,me,a.i)):[];
+ $("warn").hidden=!hit.length;
+ if(hit.length){$("warn").textContent=`🚨 ${T[hit[0].i].name} بتتهاجم! دوس هنا للدفاع`;$("warn").onclick=()=>{if(sel)T[sel].el.classList.remove("sel");sel=hit[0].i;T[sel].el.classList.add("sel");tab(0);render()};
+  hit.forEach(a=>{const key=a.due+a.i;if(!rang.has(key)){rang.add(key);try{navigator.vibrate&&navigator.vibrate([300,100,300])}catch(e){}}})}
+ $("log").innerText=S.log.slice(-4).reverse().join("\n")}
+let V=[0,0,1000,500],last=null,moved=0,frame=0;const svg=$("map");
+function view(){if(frame)return;frame=requestAnimationFrame(()=>{frame=0;svg.setAttribute("viewBox",V.join(" "))})}
+function zoom(f,fx=.5,fy=.5){const w=Math.min(1000,Math.max(60,V[2]*f)),h=w/2;V=[V[0]+(V[2]-w)*fx,V[1]+(V[3]-h)*fy,w,h];view()}
+$("in").onclick=()=>zoom(.6);$("out").onclick=()=>zoom(1.6);
+// لمس: e.touches دايماً فيها الصوابع الموجودة فعلاً
+function read(e){const t=[...e.touches];if(!t.length)return null;const a=t[0],b=t[1]||a;
+ return{n:Math.min(t.length,2),x:(a.clientX+b.clientX)/2,y:(a.clientY+b.clientY)/2,d:Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)}}
+svg.addEventListener("touchstart",e=>{if(e.touches.length===1)moved=0;else moved=99;last=read(e)},{passive:true});
+svg.addEventListener("touchmove",e=>{e.preventDefault();const c=read(e);if(last&&c&&c.n===last.n){const m=svg.getScreenCTM(),k=1/m.a,dx=c.x-last.x,dy=c.y-last.y;
+  moved+=Math.abs(dx)+Math.abs(dy);if(moved>8)svg.classList.add("moving");V[0]-=dx*k;V[1]-=dy*k;
+  if(c.n===2&&c.d>10&&last.d>10){const r=svg.getBoundingClientRect();zoom(last.d/c.d,(c.x-r.left)/r.width,(c.y-r.top)/r.height)}else view()}
+ last=c},{passive:false});
+const end=e=>{last=read(e);if(!last)svg.classList.remove("moving")};
+svg.addEventListener("touchend",end);svg.addEventListener("touchcancel",end);
+function draw(){const topo=Datamap.prototype.worldTopo,proj=d3.geo.equirectangular().scale(159).translate([500,260]),path=d3.geo.path().projection(proj);
+ let names;try{names=new Intl.DisplayNames(["ar"],{type:"region"})}catch(e){}
+ const labels=[];
+ topojson.feature(topo,topo.objects.world).features.forEach((f,k)=>{if(f.id==="ATA")return;
+  const id=f.id==="-99"?"X"+k:f.id,name=names&&iso[f.id]?names.of(iso[f.id]):f.properties.name,area=path.area(f);
+  const el=document.createElementNS(svg.namespaceURI,"path");el.setAttribute("d",path(f));svg.append(el);
+  T[id]={name,el,v:Math.max(2,Math.min(30,Math.round(Math.sqrt(area)/2)))};
+  el.onclick=()=>{if(moved>8)return;if(sel)T[sel].el.classList.remove("sel");sel=id;el.classList.add("sel");render()};
+  // الاسم على أكبر جزء في الدولة
+  let g=f.geometry;if(g.type==="MultiPolygon")g={type:"Polygon",coordinates:g.coordinates.slice().sort((a,b)=>path.area({type:"Polygon",coordinates:b})-path.area({type:"Polygon",coordinates:a}))[0]};
+  const c=path.centroid(g),t=document.createElementNS(svg.namespaceURI,"text");t.textContent=name;t.setAttribute("x",c[0]);t.setAttribute("y",c[1]);
+  const fs=Math.max(1.2,Math.min(12,Math.sqrt(path.area(g))*1.4/name.length));t.setAttribute("font-size",fs);T[id].c=c;T[id].fs=fs;T[id].t=t;labels.push(t)});
+ svg.append(...labels)}
+async function send(m){if(busy)return;busy=true;render();let err="";
+ const id=Date.now()+"-"+Math.random().toString(36).slice(2,8);
+ try{await db.doc("world/"+id).set({...m,id,u:me,at:Date.now()})}catch(e){err="الحركة ماتسجلتش. اتأكد من النت وجرب تاني."}
+ busy=false;render();$("msg").textContent=err}
+$("send").onclick=()=>{const t=$("say").value.trim();if(t&&!busy){$("say").value="";send({k:"say",t})}};
+$("n").oninput=$("ways").onchange=render;
+$("go").onclick=()=>send(S.p[me]?{k:"send",i:sel,b:picked(),r:+$("n").value}:{k:"join",i:sel});
+let armed=false;
+$("reset").onclick=()=>{if(!armed){armed=true;$("reset").textContent="متأكد؟ دوس تاني";return}armed=false;$("reset").textContent="امسح الخريطة وابدأ من جديد";send({k:"reset"})};
+// التبويبات
+const TABS=[["⚔️ الحرب",["ways","n","go","alerts","shop"]],["💰 اقتصاد",["cup","dev","res"]],["👥 اللاعبين",["players","log","reset"]],["💬 الشات",["chat","talk"]]];
+const nav=$("tabs"),panes=TABS.map(([name,ids])=>{const b=document.createElement("button"),d=document.createElement("div");b.textContent=name;nav.append(b);$("msg").before(d);ids.forEach(id=>d.append($(id)));return[b,d]});
+function tab(n){panes.forEach(([b,d],k)=>{d.hidden=k!==n;b.classList.toggle("on",k===n)})}
+panes.forEach(([b],k)=>b.onclick=()=>tab(k));tab(0);
+const help=v=>{$("intro").hidden=!v;if(!v)try{localStorage.setItem("seen","1")}catch(e){}};
+$("help").onclick=()=>help(true);$("close").onclick=()=>help(false);
+try{help(!localStorage.getItem("seen"))}catch(e){help(true)}
+(async()=>{try{draw()}catch(e){$("bar").textContent="الخريطة ماحمّلتش. اقفل الصفحة وافتحها تاني.";return}
+ const fail=()=>$("bar").textContent="مش قادر أتصل. اتأكد من النت وإعدادات Firebase.";
+ const timer=setTimeout(fail,10000);
+  try{if(!CFG.apiKey){clearTimeout(timer);$("bar").textContent="لسه ناقص ربط Firebase";return}
+   firebase.initializeApp(CFG);const f=firebase.firestore();f.settings({ignoreUndefinedProperties:true});
+   me=(await firebase.auth().signInAnonymously()).user.uid;db=f}catch(e){console.error(e)}
+ if(!db||!me){clearTimeout(timer);return fail()}
+ db.collection("world").onSnapshot(q=>{clearTimeout(timer);moves=q.docs.map(d=>d.data()).sort((a,b)=>a.at-b.at);render()},()=>{clearTimeout(timer);fail()});
+ setInterval(()=>{if(S)render()},3000)})();
+</script>
+</body></html>
