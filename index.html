@@ -166,12 +166,12 @@ function arrive(s,a){const p=s.p[a.u],i=a.i;for(const u in s.p)earn(s,u,a.due);
   return}
  if(a.nuke){s.def[i]=s.def[i].map((v,x)=>x===1&&LAND.includes(i)?0:10);delete s.d[i];s.log.push(`💥 ${T[i].name} اتضربت بالنووي`);return}
  if(Object.keys(s.sh[i]||{}).some(u=>allied(s,a.u,u))){a.army.forEach(([x,n])=>p.f[x]+=n);return}
- let gain=0,wins=0;
+ let gain=0,wins=0;const info=a.army.map(([x,n])=>`${ICON[x]}${n} ضد ${s.def[i][x]}`).join("، ");
  for(const[x,n]of a.army){const d=s.def[i][x];
   if(n*(.7+rnd(a.id+x)*.6)>d){wins++;gain+=GAIN[x];s.def[i][x]=Math.max(1,Math.round(n-d*.7))}
   else s.def[i][x]=Math.max(1,d-Math.round(n*.6))}
  if(wins>1&&rnd(a.id+"all")<.5)gain=100;
- if(gain){take(s,i,a.u,gain);s.log.push(`🏴 ${p.home} خدت ${sh(s,a.u,i)}% من ${T[i].name}`)}else s.log.push(`🛡️ ${T[i].name} صدّت ${p.home}`)}
+ if(gain){take(s,i,a.u,gain);s.log.push(`🏴 ${p.home} خدت ${sh(s,a.u,i)}% من ${T[i].name} (${info})`)}else s.log.push(`🛡️ ${T[i].name} صدّت ${p.home} (${info})`)}
 let flush,mail=false,seen=0,suing=null;const rang=new Set;
 // كأس العالم: بطولة كل ١٠ دقايق، والتقديم ٣ دقايق
 const BLD=[["🏟️ ملعب",400],["🏨 فندق",250],["🚇 مواصلات",300],["🛫 مطار",500],["👮 تأمين",200]],CYCLE=600000,OPEN=180000,PRIZE=8000;
@@ -208,7 +208,7 @@ function paint(i){let g=document.getElementById("g-"+i),at=0,stops="";const ns=s
  add(at,"var(--land)");T[i].el.style.fill=`url(#g-${i})`}
 function button(parent,text,off,fn){const b=document.createElement("button");b.textContent=text;b.disabled=busy||off;b.onclick=fn;$(parent).append(b)}
 function render(){S=replay();const p=S.p[me],own=sel&&S.o[sel];
- for(const i in T){if(S.sh[i])paint(i);else T[i].el.style.fill=S.ai[i]?"#9a9a9a":"var(--land)"}
+ for(const i in T){if(T[i].t)T[i].t.textContent=T[i].name+(sh(S,me,i)?` ${sh(S,me,i)}%`:"");if(S.sh[i])paint(i);else T[i].el.style.fill=S.ai[i]?"#9a9a9a":"var(--land)"}
  $("bar").textContent=p?`${p.home} | 💰 $${p.g} (+$${rate(S,me)} كل ٥ث) | ${p.f.map((n,x)=>ICON[x]+n).join(" ")}${p.free?" | 🎁 ليك تطويرة ببلاش":""}`:"دوس على دولة فاضية وابدأ منها";
  $("info").textContent=sel?`${T[sel].name}${S.dis[sel]?" "+S.dis[sel]:""} | دفاع ${S.def[sel].map((n,x)=>ICON[x]+n).join(" ")} | ${Object.entries(S.sh[sel]||{}).map(([u,v])=>S.p[u].home+" "+v+"%").join("، ")||(S.ai[sel]?"محتلة من "+S.ai[sel]:"حرة")}`:"دوس على أي دولة.";
  $("ways").hidden=$("n").hidden=!p;const w=picked(),mine=p&&sel&&sh(S,me,sel)===100;
@@ -294,7 +294,7 @@ function draw(){const topo=Datamap.prototype.worldTopo,proj=d3.geo.equirectangul
   // الاسم على أكبر جزء في الدولة
   let g=f.geometry;if(g.type==="MultiPolygon")g={type:"Polygon",coordinates:g.coordinates.slice().sort((a,b)=>path.area({type:"Polygon",coordinates:b})-path.area({type:"Polygon",coordinates:a}))[0]};
   const c=path.centroid(g),t=document.createElementNS(svg.namespaceURI,"text");t.textContent=name;t.setAttribute("x",c[0]);t.setAttribute("y",c[1]);
-  const fs=Math.max(1.2,Math.min(12,Math.sqrt(path.area(g))*1.4/name.length));t.setAttribute("font-size",fs);T[id].c=c;T[id].fs=fs;labels.push(t)});
+  const fs=Math.max(1.2,Math.min(12,Math.sqrt(path.area(g))*1.4/name.length));t.setAttribute("font-size",fs);T[id].c=c;T[id].fs=fs;T[id].t=t;labels.push(t)});
  svg.append(...labels)}
 async function send(m){if(busy)return;busy=true;render();let err="";
  const id=Date.now()+"-"+Math.random().toString(36).slice(2,8);
