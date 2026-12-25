@@ -98,10 +98,11 @@ function take(s,i,u,g){delete s.ai[i];const h={...s.sh[i]};let need=Math.min(g,1
  s.sh[i]=h;owner(s,i)}
 function owner(s,i){s.o[i]=Object.keys(s.sh[i]||{}).find(k=>s.sh[i][k]>50)}
 function replay(){const s={p:{},o:{},sh:{},d:{},def:{},log:[],k:0};const reset=()=>{s.pow={};s.ins={};s.wall={};s.mine={};s.dome={};s.p={};s.o={};s.sh={};s.d={};s.log=[];s.q=[];s.t0=0;s.cup=0;s.bids=[];s.host="";s.ai={};s.bot=0;s.news=[];s.offers=[];s.cases=[];s.peace={};s.dis={};s.chat=[];for(const i in T)s.def[i]=defs0(i)};reset();
- for(const m of moves){
+ const names={};for(const m of moves)if(m.k==="name"){const t=String(m.t||"").trim().slice(0,20);if(t)names[m.u]=t}
+  for(const m of moves){
   flush=now=>advance(s,now);
   if(m.k==="reset"){if(s.p[m.u])reset();continue}
-  if(m.k==="join"){if(!s.p[m.u]&&T[m.i]&&!s.sh[m.i]){s.p[m.u]={c:COL[s.k++%12],home:T[m.i].name,hid:m.i,g:100,f:[0,0,0],at:m.at,free:true,seen:m.at,r:[0,0,0],spy:{},hurt:{},sued:-1e15,tried:-1e15,eco:0,arms:0,nban:0,ask:{},has:{},pend:[],war:-1e15};s.t0=s.t0||m.at;take(s,m.i,m.u,100);s.def[m.i]=s.def[m.i].map((v,x)=>x===1&&LAND.includes(m.i)?0:Math.max(30,v))}continue}
+  if(m.k==="join"){if(!s.p[m.u]&&T[m.i]&&!s.sh[m.i]){s.p[m.u]={c:COL[s.k++%12],home:names[m.u]||T[m.i].name,hid:m.i,g:100,f:[0,0,0],at:m.at,free:true,seen:m.at,r:[0,0,0],spy:{},hurt:{},sued:-1e15,tried:-1e15,eco:0,arms:0,nban:0,ask:{},has:{},pend:[],war:-1e15};s.t0=s.t0||m.at;take(s,m.i,m.u,100);s.def[m.i]=s.def[m.i].map((v,x)=>x===1&&LAND.includes(m.i)?0:Math.max(30,v))}continue}
   const p=s.p[m.u];if(!p)continue;p.seen=m.at;flush(m.at);for(const u in s.p)earn(s,u,m.at);
   if(m.k==="buy"){const x=m.x||0,q=m.q===500?500:10,c=q*PRICE[x];if(p.g>=c&&m.at>=p.arms){p.g-=c;p.f[x]+=q}continue}
   const i=m.i;
@@ -264,7 +265,7 @@ function render(){S=replay();const p=S.p[me],own=sel&&S.o[sel];
  if(sel)ACT.forEach((a,x)=>{const n=stars(sel,x),l=(S.d[sel]||[])[x]||0,c=p&&p.free?0:COST[l];
   button("dev",`${a[0]} ${"★".repeat(n)||"مفيش بحر"} | ${l}/5${n&&l<5?` | +$${n} ${c?"بـ$"+c:"ببلاش 🎁"}`:""}`,own!==me||!n||l>=5||p.g<c,()=>send({k:"dev",i:sel,x}))});
  const friend=sel&&p&&Object.keys(S.sh[sel]||{}).some(u=>allied(S,me,u)),w2=picked();
- $("alerts").replaceChildren();extra(p);
+ $("alerts").replaceChildren();$("who").hidden=!p;extra(p);
  S.q.forEach(a=>{const sec=Math.max(0,Math.ceil((a.due-Date.now())/1000)),d=document.createElement("div");
   d.textContent=`${a.nuke?"☢️":"🚨"} ${a.bot?a.from:S.p[a.u].home} ← ${T[a.i].name} بعد ${sec}ث `+(S.p[me]&&S.p[me].radar&&!a.nuke?`(${a.bot?a.n:a.army.reduce((t,x)=>t+x[1],0)} جندي) `:"");$("alerts").append(d);
   if(a.bot&&p&&!Object.keys(S.sh[a.i]||{}).some(u=>u===me||allied(S,me,u))){const b=document.createElement("button");b.textContent=`⚔️ تدخّل (محتاج أكتر من ${a.n})`;b.disabled=busy||!p.f.some(n=>n>0);
@@ -351,6 +352,7 @@ $("go").onclick=()=>send(S.p[me]?{k:"send",i:sel,b:picked(),r:+$("n").value}:{k:
 let armed=false;
 $("reset").onclick=()=>{if(!armed){armed=true;$("reset").textContent="متأكد؟ دوس تاني";return}armed=false;$("reset").textContent="امسح الخريطة وابدأ من جديد";send({k:"reset"})};
 // التبويبات
+{const d=document.createElement("div"),i=document.createElement("input"),b=document.createElement("button");d.id="who";d.hidden=true;i.maxLength=20;i.placeholder="اكتب اسمك";b.textContent="احفظ الاسم";b.onclick=()=>{const t=i.value.trim();if(t&&!busy){i.value="";send({k:"name",t})}};d.append(i,b);$("bar").after(d)}
 for(const id of ["war2","imf"]){const d=document.createElement("div");d.id=id;document.body.append(d)}
 const TABS=[["⚔️ الحرب",["ways","n","go","war2","alerts","shop"]],["💰 اقتصاد",["imf","cup","dev","res"]],["👥 اللاعبين",["players","log","reset"]],["💬 الشات",["chat","talk"]]];
 const nav=$("tabs"),panes=TABS.map(([name,ids])=>{const b=document.createElement("button"),d=document.createElement("div");b.textContent=name;nav.append(b);$("msg").before(d);ids.forEach(id=>d.append($(id)));return[b,d]});
