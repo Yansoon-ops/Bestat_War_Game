@@ -79,12 +79,12 @@ const LAND="AFG AND ARM AUT AZE BDI BFA BLR BOL BTN BWA CAF CHE CZE ETH HUN KAZ 
 const stars=(i,x)=>x===0&&LAND.includes(i)?0:ACT[x][1].includes(i)?5:ACT[x][2].includes(i)?4:2;
 let db,me,moves=[],S,sel=null,busy=false,T={};
 function rnd(s){let h=2166136261;for(const c of s)h=Math.imul(h^c.charCodeAt(0),16777619);return(h>>>0)/4294967296}
-function earn(s,u,now){const p=s.p[u],m=Math.floor((now-p.at)/5000);if(m<1)return;
- const half=Math.min(m,Math.max(0,Math.ceil((p.eco-p.at)/5000))),rt=rate(s,u);p.g=Math.min(20000,p.g+m*rt-half*Math.floor(rt/2));p.at+=m*5000;RES.forEach((x,k)=>p.r[k]+=m*Object.keys(s.o).filter(i=>s.o[i]===u&&x[2].includes(i)).length/12)}
+function earn(s,u,now){const p=s.p[u],m=Math.floor((now-p.at)/3000);if(m<1)return;
+ const half=Math.min(m,Math.max(0,Math.ceil((p.eco-p.at)/3000))),rt=rate(s,u);p.g=Math.min(20000,p.g+m*rt-half*Math.floor(rt/2));p.at+=m*3000;RES.forEach((x,k)=>p.r[k]+=m*Object.keys(s.o).filter(i=>s.o[i]===u&&x[2].includes(i)).length/12)}
 const RES=[["🛢️ بترول",100,"SAU RUS USA IRQ IRN ARE KWT LBY DZA NGA VEN QAT"],["🥇 دهب",200,"ZAF AUS SDN GHA CHN PER MLI CAN"],["🌾 قمح",50,"UKR RUS USA CAN FRA ARG IND AUS KAZ"]];
 // نصيب كل لاعب من الدولة بالمية
 const sh=(s,u,i)=>(s.sh[i]||{})[u]||0;
-function rate(s,u){return 2+Object.keys(s.sh).reduce((v,i)=>v+Math.ceil((Math.ceil(land(i)*sh(s,u,i)/100)+(s.o[i]===u?income(s,i):0))*(s.dis[i]?.5:1)),0)}
+function rate(s,u){const p=s.p[u],dev=Object.keys(s.sh).reduce((v,i)=>v+(s.o[i]===u?(s.d[i]||[]).reduce((a,b)=>a+(b||0),0):0),0),r=20*dev+2+Object.keys(s.sh).reduce((v,i)=>v+Math.ceil((Math.ceil(land(i)*sh(s,u,i)/100)+(s.o[i]===u?income(s,i):0))*(s.dis[i]?.5:1)),0);return p&&p.debt&&p.at>p.due?Math.floor(r/4):r}
 function land(i){return Math.ceil(T[i].v/6)}
 const COST=[150,350,700,1200,2000];
 const STR={USA:5000,CHN:4500,RUS:4000,IND:3000,GBR:2200,FRA:2200,JPN:1800,TUR:1800,KOR:1800,DEU:1600,EGY:1500,PAK:1500,ITA:1500,BRA:1400,IRN:1400,ISR:1300,UKR:1200,SAU:1100};
@@ -97,7 +97,7 @@ function take(s,i,u,g){delete s.ai[i];const h={...s.sh[i]};let need=Math.min(g,1
  while(free<0){const k=Object.keys(h).filter(k=>k!==u).sort((a,b)=>h[b]-h[a])[0];const d=Math.min(h[k],-free);h[k]-=d;free+=d;if(!h[k])delete h[k]}
  s.sh[i]=h;owner(s,i)}
 function owner(s,i){s.o[i]=Object.keys(s.sh[i]||{}).find(k=>s.sh[i][k]>50)}
-function replay(){const s={p:{},o:{},sh:{},d:{},def:{},log:[],k:0};const reset=()=>{s.p={};s.o={};s.sh={};s.d={};s.log=[];s.q=[];s.t0=0;s.cup=0;s.bids=[];s.host="";s.ai={};s.bot=0;s.news=[];s.offers=[];s.cases=[];s.peace={};s.dis={};s.chat=[];for(const i in T)s.def[i]=defs0(i)};reset();
+function replay(){const s={p:{},o:{},sh:{},d:{},def:{},log:[],k:0};const reset=()=>{s.pow={};s.ins={};s.wall={};s.mine={};s.dome={};s.p={};s.o={};s.sh={};s.d={};s.log=[];s.q=[];s.t0=0;s.cup=0;s.bids=[];s.host="";s.ai={};s.bot=0;s.news=[];s.offers=[];s.cases=[];s.peace={};s.dis={};s.chat=[];for(const i in T)s.def[i]=defs0(i)};reset();
  for(const m of moves){
   flush=now=>advance(s,now);
   if(m.k==="reset"){if(s.p[m.u])reset();continue}
@@ -116,7 +116,23 @@ function replay(){const s={p:{},o:{},sh:{},d:{},def:{},log:[],k:0};const reset=(
   if(m.k==="cut"){const a=s.q.find(a=>a.bot&&a.id===m.t);if(!a||s.peace[a.i]>m.at||sh(s,m.u,a.i)||Object.keys(s.sh[a.i]||{}).some(u=>allied(s,m.u,u)))continue;
    let n=0;(m.b||[0]).forEach(x=>{if(x===1&&LAND.includes(a.i))return;const q=part(p,x,m.r);p.f[x]-=q;n+=q});if(!n)continue;mark(s,m.u,a.i,m.at);
    if(n>a.n){s.q.splice(s.q.indexOf(a),1);take(s,a.i,m.u,100);s.def[a.i][0]=n-a.n;s.news.push(`⚔️ ${p.home} سبقت ${a.from} وخدت ${T[a.i].name}`)}else a.n-=n;continue}
-  if(m.k==="say"){const t=String(m.t||"").slice(0,150).trim();if(t)s.chat.push(p.home+": "+t);continue}
+     if(m.k==="loan"){const q=Math.min(m.q,5000-(p.debt||0));if(q>0){if(!p.debt)p.due=m.at+172800000;p.debt=(p.debt||0)+q;p.g+=q}continue}
+   if(m.k==="repay"){if(p.debt&&p.g>=p.debt){p.g-=p.debt;p.debt=0}continue}
+   if(m.k==="black"){const c=black(m.x,m.at);if(p.g>=c){p.g-=c;p.f[m.x]+=10}continue}
+   if(m.k==="gen"){p.gen=p.gen||{};if(!p.gen[m.x]&&p.g>=3000){p.g-=3000;p.gen[m.x]=1}continue}
+   if(m.k==="fort"){const F=FORT[m.x];if(F&&s.o[m.i]===m.u&&p.g>=F[1]){if(m.x===0&&(s.wall[m.i]||0)<3){s.wall[m.i]=(s.wall[m.i]||0)+1;s.def[m.i][0]+=50;p.g-=F[1]}else if(m.x===1&&!s.mine[m.i]){s.mine[m.i]=1;p.g-=F[1]}else if(m.x===2&&!s.dome[m.i]){s.dome[m.i]=1;p.g-=F[1]}}continue}
+   if(m.k==="cancel"){const n=s.q.findIndex(a=>a.id===m.t&&a.u===m.u&&a.army&&m.at<a.due-60000);if(n>=0){s.q[n].army.forEach(([x,v])=>p.f[x]+=v);s.q.splice(n,1)}continue}
+   if(m.k==="raid"){const o=s.p[m.to];if(o&&m.to!==m.u&&!allied(s,m.u,m.to)&&p.g>=1000){p.g-=1000;if(rnd(m.id)<.6){const v=Math.min(2000,Math.floor(o.g*.2));o.g-=v;p.g+=v;s.log.push(`🥷 ${p.home} سرقت $${v} من ${o.home}`)}else s.log.push(`🚔 ${o.home} قبضت على قوات ${p.home}`)}continue}
+   if(m.k==="up"){const c={hosp:2000,radar:1500,fac:3000}[m.x];if(c&&!p[m.x]&&p.g>=c){p.g-=c;p[m.x]=1}continue}
+   if(m.k==="insure"){if(s.o[m.i]===m.u&&s.ins[m.i]!==m.u&&p.g>=500){p.g-=500;s.ins[m.i]=m.u}continue}
+   if(m.k==="arm"){const o=s.p[m.to],c=PRICE[m.x]*8;if(o&&o.fac&&m.to!==m.u&&p.g>=c){p.g-=c;o.g+=c;p.f[m.x]+=10}continue}
+   if(m.k==="smug"){if(p.g>=500&&m.at>=(p.smug||0)){p.smug=m.at+60000;p.g+=rnd(m.id)<.55?700:-500;s.log.push(`📦 ${p.home}: ${rnd(m.id)<.55?"التهريب نجح":"البضاعة اتمسكت"}`)}continue}
+   if(m.k==="coup"){const o=s.o[m.i];if(o&&o!==m.u&&!allied(s,m.u,o)&&!(s.peace[m.i]>m.at)&&p.g>=4000&&m.at>=(p.coup||0)){p.g-=4000;p.coup=m.at+300000;if(rnd(m.id)<.35){delete s.sh[m.i];delete s.o[m.i];s.def[m.i]=defs0(m.i);s.log.push(`🔥 انقلاب ${p.home} نجح في ${T[m.i].name}`)}else s.log.push(`🚔 انقلاب ${p.home} فشل في ${T[m.i].name}`)}continue}
+   if(m.k==="refer"){if(T[m.i]&&!s.sh[m.i]&&p.g>=3000&&m.at>=(p.refer||0)){p.g-=3000;p.refer=m.at+300000;if(rnd(m.id)<.5){take(s,m.i,m.u,100);s.log.push(`🗳️ ${T[m.i].name} صوّتت تنضم لـ${p.home}`)}else s.log.push(`🗳️ ${T[m.i].name} رفضت تنضم لـ${p.home}`)}continue}
+   if(m.k==="asylum"){if(T[m.i]&&!s.sh[m.i]&&!Object.values(s.sh).some(h=>h[m.u])){take(s,m.i,m.u,100);s.log.push(`🛂 ${p.home} لجأت لـ${T[m.i].name}`)}continue}
+   if(m.k==="ransom"){const h=s.pow[m.to],n=h&&h[m.u];if(n&&s.p[m.to]&&p.g>=n*20){p.g-=n*20;s.p[m.to].g+=n*20;p.f[0]+=n;delete h[m.u]}continue}
+   if(m.k==="swap"){const a=s.pow[m.u],b=s.pow[m.to],o=s.p[m.to],n=Math.min(a&&a[m.to]||0,b&&b[m.u]||0);if(n&&o){a[m.to]-=n;b[m.u]-=n;p.f[0]+=n;o.f[0]+=n}continue}
+   if(m.k==="say"){const t=String(m.t||"").slice(0,150).trim();if(t)s.chat.push(p.home+": "+t);continue}
   if(m.k==="spy"){if(s.p[m.to]&&p.g>=1000){p.g-=1000;p.spy[m.to]=m.at+300000}continue}
   if(m.k==="sabot"){const o=s.p[m.to];if(!o||allied(s,m.u,m.to)||p.g<3000)continue;p.g-=3000;p.hurt[m.to]=m.at;
    const x=BLD.map((b,x)=>x).sort((a,b)=>built(o,b,m.at)-built(o,a,m.at))[0];
@@ -164,14 +180,19 @@ function arrive(s,a){const p=s.p[a.u],i=a.i;for(const u in s.p)earn(s,u,a.due);
    s.news.push(`🏴 ${a.from} احتلت ${T[i].name}`)}
   else{s.def[i][0]=Math.max(1,d-Math.round(a.n*.6));s.news.push(`🛡️ ${T[i].name} صدّت ${a.from}`)}
   return}
+ if(a.nuke&&s.dome[i]){delete s.dome[i];s.log.push(`🛰️ قبة ${T[i].name} صدّت النووي`);return}
  if(a.nuke){s.def[i]=s.def[i].map((v,x)=>x===1&&LAND.includes(i)?0:10);delete s.d[i];s.log.push(`💥 ${T[i].name} اتضربت بالنووي`);return}
  if(Object.keys(s.sh[i]||{}).some(u=>allied(s,a.u,u))){a.army.forEach(([x,n])=>p.f[x]+=n);return}
- let gain=0,wins=0;const info=a.army.map(([x,n])=>`${ICON[x]}${n} ضد ${s.def[i][x]}`).join("، ");
+ if(s.mine[i]){delete s.mine[i];a.army=a.army.map(([x,n])=>[x,Math.floor(n*.7)]);s.log.push(`💥 ألغام ${T[i].name} قتلت 30% من المهاجمين`)}
+  let gain=0,wins=0;const info=a.army.map(([x,n])=>`${ICON[x]}${n} ضد ${s.def[i][x]}`).join("، ");
  for(const[x,n]of a.army){const d=s.def[i][x];
-  if(n*(.7+rnd(a.id+x)*.6)>d){wins++;gain+=GAIN[x];s.def[i][x]=Math.max(1,Math.round(n-d*.7))}
+  if(n*(p.gen&&p.gen[x]?1.2:1)*(1+Math.min(10,p.xp||0)*.02)*(.7+rnd(a.id+x)*.6)>d){wins++;gain+=GAIN[x];s.def[i][x]=Math.max(1,Math.round(n-d*.7))}
   else s.def[i][x]=Math.max(1,d-Math.round(n*.6))}
  if(wins>1&&rnd(a.id+"all")<.5)gain=100;
- if(gain){take(s,i,a.u,gain);s.log.push(`🏴 ${p.home} خدت ${sh(s,a.u,i)}% من ${T[i].name} (${info})`)}else s.log.push(`🛡️ ${T[i].name} صدّت ${p.home} (${info})`)}
+ const holder=s.o[i];
+  if(p.hosp)a.army.forEach(([x,n])=>p.f[x]+=Math.floor(n*.2));
+  if(gain)p.xp=(p.xp||0)+1;else if(s.p[holder]&&holder!==a.u){const n=Math.floor(a.army.reduce((t,x)=>t+x[1],0)*.2);if(n){const h=s.pow[holder]=s.pow[holder]||{};h[a.u]=(h[a.u]||0)+n}}
+  if(gain){take(s,i,a.u,gain);if(holder&&s.o[i]!==holder&&s.ins[i]===holder&&s.p[holder]){s.p[holder].g+=1500;delete s.ins[i];s.log.push(`☂️ التأمين دفع $1500 لـ${s.p[holder].home}`)}s.log.push(`🏴 ${p.home} خدت ${sh(s,a.u,i)}% من ${T[i].name} (${info})`)}else s.log.push(`🛡️ ${T[i].name} صدّت ${p.home} (${info})`)}
 let flush,mail=false,seen=0,suing=null;const rang=new Set;
 // كأس العالم: بطولة كل ١٠ دقايق، والتقديم ٣ دقايق
 const BLD=[["🏟️ ملعب",400],["🏨 فندق",250],["🚇 مواصلات",300],["🛫 مطار",500],["👮 تأمين",200]],CYCLE=600000,OPEN=180000,PRIZE=8000;
@@ -200,6 +221,30 @@ function judge(s){const c=s.cases.shift(),o=s.p[c.to],q=s.p[c.by],v=Object.value
 function advance(s,now){for(;;){s.q.sort((a,b)=>a.due-b.due);const a=s.q[0]?s.q[0].due:Infinity,c=s.t0?opens(s,s.cup)+OPEN:Infinity,b=s.t0?s.t0+(s.bot+1)*BOT:Infinity;
  const d=s.cases[0]?s.cases[0].due:Infinity;if(Math.min(a,b,c,d)>now)return;if(d<=Math.min(a,b,c))judge(s);else if(b<Math.min(a,c))spawn(s);else if(a<=c)arrive(s,s.q.shift());else draw_(s)}}
 
+const FORT=[["🧱 سور (+50 دفاع بري)",1000],["💣 ألغام",800],["🛰️ قبة ضد النووي",8000]];
+const black=(x,t)=>Math.round(10*PRICE[x]*(.5+rnd(x+"-"+Math.floor(t/600000))));
+function extra(p){$("war2").replaceChildren();$("imf").replaceChildren();if(!p)return;
+ const line=(id,t)=>{const d=document.createElement("div");d.textContent=t;$(id).append(d)};
+ if(sel&&sh(S,me,sel)<100){const o=picked().filter(x=>!(x===1&&LAND.includes(sel))).map(x=>{const n=part(p,x,+$("n").value)*(p.gen&&p.gen[x]?1.2:1),c=n?Math.round(Math.max(0,Math.min(1,(1.3-S.def[sel][x]/n)/.6))*100):0;return`${ICON[x]} ${c}%`});line("war2","🎯 فرصة الفوز: "+o.join(" | "))}
+ S.q.filter(a=>a.u===me&&a.army&&a.due-Date.now()>60000).forEach(a=>button("war2",`↩️ الغي هجوم ${T[a.i].name}`,false,()=>send({k:"cancel",t:a.id})));
+ ICON.forEach((c,x)=>button("war2",p.gen&&p.gen[x]?`🎖️ جنرال ${c} معاك`:`🎖️ جنرال ${c} $3000 (+20%)`,(p.gen&&p.gen[x])||p.g<3000,()=>send({k:"gen",x})));
+ if(sel&&S.o[sel]===me)FORT.forEach((f,x)=>{const full=x===0?(S.wall[sel]||0)>=3:x===1?S.mine[sel]:S.dome[sel];button("war2",`${f[0]} ${full?"✅":"$"+f[1]}`,full||p.g<f[1],()=>send({k:"fort",i:sel,x}))});
+ const o=sel&&S.o[sel];
+ if(o&&o!==me&&!allied(S,me,o)){button("war2",`🥷 قوات خاصة تسرق ${S.p[o].home} $1000`,p.g<1000,()=>send({k:"raid",to:o}));button("war2",`🔥 انقلاب في ${T[sel].name} $4000 (35%)`,p.g<4000||Date.now()<(p.coup||0),()=>send({k:"coup",i:sel}))}
+ if(sel&&!S.sh[sel]){button("war2","🗳️ استفتاء ضم $3000 (50%)",p.g<3000||Date.now()<(p.refer||0),()=>send({k:"refer",i:sel}));if(!Object.values(S.sh).some(h=>h[me]))button("war2","🛂 لجوء سياسي هنا",false,()=>send({k:"asylum",i:sel}))}
+ [["hosp","🏥 مستشفى حربي",2000],["radar","📡 رادار",1500],["fac","🏭 مصنع سلاح",3000]].forEach(([x,t,c])=>button("war2",p[x]?`${t} ✅`:`${t} $${c}`,p[x]||p.g<c,()=>send({k:"up",x})));
+ line("war2",`⭐ خبرة الجيش: +${Math.min(10,p.xp||0)*2}%`);
+ for(const u in S.p){if(u===me)continue;const mine=(S.pow[u]||{})[me]||0,his=(S.pow[me]||{})[u]||0;
+  if(mine)button("war2",`⛓️ افدي ${mine} أسير من ${S.p[u].home} $${mine*20}`,p.g<mine*20,()=>send({k:"ransom",to:u}));
+  if(mine&&his)button("war2",`🔁 بادل الأسرى مع ${S.p[u].home}`,false,()=>send({k:"swap",to:u}));
+  if(S.p[u].fac)ICON.forEach((c,x)=>button("imf",`🏭 ${S.p[u].home}: +10 ${c} $${PRICE[x]*8}`,p.g<PRICE[x]*8,()=>send({k:"arm",to:u,x})))}
+ if(sel&&o===me)button("imf",S.ins[sel]===me?`☂️ ${T[sel].name} متأمن عليها`:`☂️ أمّن ${T[sel].name} $500`,S.ins[sel]===me||p.g<500,()=>send({k:"insure",i:sel}));
+ button("imf","📦 تهريب $500 (55% ترجع $1200)",p.g<500||Date.now()<(p.smug||0),()=>send({k:"smug"}));
+ line("imf",p.debt?`🏦 صندوق النقد: عليك $${p.debt} | ${Date.now()>p.due?"⚠️ اتأخرت، دخلك بقى الربع":"فاضل "+Math.ceil((p.due-Date.now())/3600000)+" ساعة"}`:"🏦 صندوق النقد: سلف لحد $5000 وسدد خلال يومين");
+ [1000,5000].forEach(q=>button("imf",`استلف $${q}`,(p.debt||0)+q>5000,()=>send({k:"loan",q})));
+ if(p.debt)button("imf",`سدد $${p.debt}`,p.g<p.debt,()=>send({k:"repay"}));
+ line("imf","🕶️ السوق السودا (السعر بيتغير كل 10 دقايق)");
+ ICON.forEach((c,x)=>{const v=black(x,Date.now());button("imf",`+10 ${c} $${v}`,p.g<v,()=>send({k:"black",x}))})}
 const picked=()=>[...document.querySelectorAll("#ways input:checked")].map(c=>+c.value);
 function paint(i){let g=document.getElementById("g-"+i),at=0,stops="";const ns=svg.namespaceURI;
  if(!g){g=document.createElementNS(ns,"linearGradient");g.id="g-"+i;svg.prepend(g)}
@@ -209,7 +254,7 @@ function paint(i){let g=document.getElementById("g-"+i),at=0,stops="";const ns=s
 function button(parent,text,off,fn){const b=document.createElement("button");b.textContent=text;b.disabled=busy||off;b.onclick=fn;$(parent).append(b)}
 function render(){S=replay();const p=S.p[me],own=sel&&S.o[sel];
  for(const i in T){if(T[i].t)T[i].t.textContent=T[i].name+(sh(S,me,i)?` ${sh(S,me,i)}%`:"");if(S.sh[i])paint(i);else T[i].el.style.fill=S.ai[i]?"#9a9a9a":"var(--land)"}
- $("bar").textContent=p?`${p.home} | 💰 $${p.g} (+$${rate(S,me)} كل ٥ث) | ${p.f.map((n,x)=>ICON[x]+n).join(" ")}${p.free?" | 🎁 ليك تطويرة ببلاش":""}`:"دوس على دولة فاضية وابدأ منها";
+ $("bar").textContent=p?`${p.home} | 💰 $${p.g} (+$${rate(S,me)} كل ٣ث) | ${p.f.map((n,x)=>ICON[x]+n).join(" ")}${p.free?" | 🎁 ليك تطويرة ببلاش":""}`:"دوس على دولة فاضية وابدأ منها";
  $("info").textContent=sel?`${T[sel].name}${S.dis[sel]?" "+S.dis[sel]:""} | دفاع ${S.def[sel].map((n,x)=>ICON[x]+n).join(" ")} | ${Object.entries(S.sh[sel]||{}).map(([u,v])=>S.p[u].home+" "+v+"%").join("، ")||(S.ai[sel]?"محتلة من "+S.ai[sel]:"حرة")}`:"دوس على أي دولة.";
  $("ways").hidden=$("n").hidden=!p;const w=picked(),mine=p&&sel&&sh(S,me,sel)===100;
  $("go").textContent=!p?"ابدأ من هنا":`${mine?"قوّي":"اهجم"} بـ${$("n").value}% من الجيش`;
@@ -219,9 +264,9 @@ function render(){S=replay();const p=S.p[me],own=sel&&S.o[sel];
  if(sel)ACT.forEach((a,x)=>{const n=stars(sel,x),l=(S.d[sel]||[])[x]||0,c=p&&p.free?0:COST[l];
   button("dev",`${a[0]} ${"★".repeat(n)||"مفيش بحر"} | ${l}/5${n&&l<5?` | +$${n} ${c?"بـ$"+c:"ببلاش 🎁"}`:""}`,own!==me||!n||l>=5||p.g<c,()=>send({k:"dev",i:sel,x}))});
  const friend=sel&&p&&Object.keys(S.sh[sel]||{}).some(u=>allied(S,me,u)),w2=picked();
- $("alerts").replaceChildren();
+ $("alerts").replaceChildren();extra(p);
  S.q.forEach(a=>{const sec=Math.max(0,Math.ceil((a.due-Date.now())/1000)),d=document.createElement("div");
-  d.textContent=`${a.nuke?"☢️":"🚨"} ${a.bot?a.from:S.p[a.u].home} ← ${T[a.i].name} بعد ${sec}ث `;$("alerts").append(d);
+  d.textContent=`${a.nuke?"☢️":"🚨"} ${a.bot?a.from:S.p[a.u].home} ← ${T[a.i].name} بعد ${sec}ث `+(S.p[me]&&S.p[me].radar&&!a.nuke?`(${a.bot?a.n:a.army.reduce((t,x)=>t+x[1],0)} جندي) `:"");$("alerts").append(d);
   if(a.bot&&p&&!Object.keys(S.sh[a.i]||{}).some(u=>u===me||allied(S,me,u))){const b=document.createElement("button");b.textContent=`⚔️ تدخّل (محتاج أكتر من ${a.n})`;b.disabled=busy||!p.f.some(n=>n>0);
    b.onclick=()=>send({k:"cut",t:a.id,b:picked(),r:+$("n").value});d.append(b)}
   if(p&&!a.nuke&&a.u!==me&&Object.keys(S.sh[a.i]||{}).some(u=>u===me||allied(S,me,u))){const b=document.createElement("button");b.textContent="🛡️ دافع";b.disabled=busy||!p.f.some(n=>n>0);
@@ -306,7 +351,8 @@ $("go").onclick=()=>send(S.p[me]?{k:"send",i:sel,b:picked(),r:+$("n").value}:{k:
 let armed=false;
 $("reset").onclick=()=>{if(!armed){armed=true;$("reset").textContent="متأكد؟ دوس تاني";return}armed=false;$("reset").textContent="امسح الخريطة وابدأ من جديد";send({k:"reset"})};
 // التبويبات
-const TABS=[["⚔️ الحرب",["ways","n","go","alerts","shop"]],["💰 اقتصاد",["cup","dev","res"]],["👥 اللاعبين",["players","log","reset"]],["💬 الشات",["chat","talk"]]];
+for(const id of ["war2","imf"]){const d=document.createElement("div");d.id=id;document.body.append(d)}
+const TABS=[["⚔️ الحرب",["ways","n","go","war2","alerts","shop"]],["💰 اقتصاد",["imf","cup","dev","res"]],["👥 اللاعبين",["players","log","reset"]],["💬 الشات",["chat","talk"]]];
 const nav=$("tabs"),panes=TABS.map(([name,ids])=>{const b=document.createElement("button"),d=document.createElement("div");b.textContent=name;nav.append(b);$("msg").before(d);ids.forEach(id=>d.append($(id)));return[b,d]});
 function tab(n){panes.forEach(([b,d],k)=>{d.hidden=k!==n;b.classList.toggle("on",k===n)})}
 panes.forEach(([b],k)=>b.onclick=()=>tab(k));tab(0);
